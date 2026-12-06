@@ -1,6 +1,6 @@
 #!/bin/bash
 # Grab one still frame from the greenhouse camera (Aqara G100) RTSP feed.
-# Runs from cron on tiger-pi. Deployed to ~/bin/greenhouse-snapshot.
+# Runs from cron on tiger-pi, hourly 07:00-18:00 ("0 7-18 * * *"). Deployed to ~/bin/greenhouse-snapshot.
 #
 # The RTSP URL (with username/password) lives in ~/.config/greenhouse-cam/rtsp_url
 # (one line, chmod 600): the 1080p URL shown in the Aqara app's RTSP LAN preview settings.
