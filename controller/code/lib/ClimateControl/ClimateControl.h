@@ -58,6 +58,12 @@ class ClimateControl {
 	unsigned long _vent_end_ms = 0;
 	bool _vent_opened_window = false;
 	bool _vent_turned_on_fan = false;
+	// Log why a vent was held back once per high-humidity spell, not every loop
+	String _vent_skip_reason = "";
+
+	// Returns a reason to skip a vent when the outside air is too wet to help, or "" if venting should help (or
+	// the outside sensor has no fresh reading, in which case we vent as before)
+	String _outside_too_humid_to_vent();
 
 	// Returns true while a humidity vent is in progress, i.e. temperature rules for the fan & window should be skipped
 	bool _monitor_humidity_vent();
