@@ -30,6 +30,18 @@
 #define DEFAULT_HUMIDITY_VENT_ON_S 10*60
 #define DEFAULT_HUMIDITY_VENT_OFF_S 30*60
 
+// Only start a humidity vent when the greenhouse is this far above min_temp_f, so the vent isn't cut off by the
+// cold limit seconds after it starts
+#define DEFAULT_HUMIDITY_VENT_START_MARGIN_F 2.0
+
+// Skip a humidity vent when the outside air is too wet to dry the greenhouse: outside RH at or above this...
+#define DEFAULT_HUMIDITY_VENT_OUTSIDE_MAX 95.0
+// ...or outside air holding less than this % less water (absolute humidity) than the inside air
+#define DEFAULT_HUMIDITY_VENT_MIN_DRYING_PCT 10.0
+
+// Remote sensor (its MAC, as it reports in "id") that measures the outside air
+#define DEFAULT_OUTSIDE_SENSOR_ID "588c819d2388"
+
 class ExternalSettings {
     private:
 	String _last_modified = "";
@@ -121,6 +133,22 @@ class ExternalSettings {
 
 	unsigned long get_humidity_vent_off_ms() {
 		return get<int>("humidity_vent_off_s", DEFAULT_HUMIDITY_VENT_OFF_S) * 1000UL;
+	}
+
+	float get_humidity_vent_start_margin_f() {
+		return get<float>("humidity_vent_start_margin_f", DEFAULT_HUMIDITY_VENT_START_MARGIN_F);
+	}
+
+	float get_humidity_vent_outside_max() {
+		return get<float>("humidity_vent_outside_max", DEFAULT_HUMIDITY_VENT_OUTSIDE_MAX);
+	}
+
+	float get_humidity_vent_min_drying_pct() {
+		return get<float>("humidity_vent_min_drying_pct", DEFAULT_HUMIDITY_VENT_MIN_DRYING_PCT);
+	}
+
+	String get_outside_sensor_id() {
+		return get<String>("outside_sensor_id", DEFAULT_OUTSIDE_SENSOR_ID);
 	}
 };
 

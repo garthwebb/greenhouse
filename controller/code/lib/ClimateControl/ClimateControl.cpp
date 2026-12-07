@@ -213,6 +213,7 @@ bool ClimateControl::_monitor_humidity_vent() {
 	float humidity = current_humidity();
 	if (isnan(humidity) || humidity <= _settings->get_humidity_vent_max()) {
 		_humidity_high = false;
+		_vent_skip_reason = "";
 		return false;
 	}
 
@@ -231,13 +232,68 @@ bool ClimateControl::_monitor_humidity_vent() {
 		return false;
 	}
 
-	// Don't let cold air in to fix humidity
-	if (under_min_temp()) {
+	// Don't let cold air in to fix humidity.  Require some headroom above the minimum to start, otherwise the
+	// vent's own cooling trips the cold limit within seconds
+	float start_min_f = _settings->get_min_temp_f() + _settings->get_humidity_vent_start_margin_f();
+	String skip_reason = "";
+	if (current_temperature() < start_min_f) {
+		skip_reason = "temp " + String(current_temperature(), 1) + "F below vent start " + String(start_min_f, 1) + "F";
+	} else {
+		skip_reason = _outside_too_humid_to_vent();
+	}
+
+	if (skip_reason.length() > 0) {
+		if (skip_reason != _vent_skip_reason) {
+			LOGGER->log_info("Holding humidity vent at " + String(humidity) + "%: " + skip_reason);
+			_vent_skip_reason = skip_reason;
+		}
 		return false;
 	}
 
+	_vent_skip_reason = "";
 	_start_humidity_vent();
 	return true;
+}
+
+// Grams of water per cubic metre of air, from temperature and relative humidity (Magnus formula)
+static float absolute_humidity_g_m3(float temp_f, float rh) {
+	float t = (temp_f - 32.0) * 5.0 / 9.0;
+	return 6.112 * exp(17.67 * t / (t + 243.5)) * rh * 2.1674 / (273.15 + t);
+}
+
+String ClimateControl::_outside_too_humid_to_vent() {
+	if (_sensors->remote == nullptr) {
+		return "";
+	}
+
+	const auto &readings = _sensors->remote->readings();
+	auto it = readings.find(_settings->get_outside_sensor_id().c_str());
+	if (it == readings.end() || !_sensors->remote->is_fresh(it->second)) {
+		return "";
+	}
+
+	const RemoteReading &outside = it->second;
+	if (isnan(outside.humidity) || isnan(outside.temperature)) {
+		return "";
+	}
+
+	// Rain or fog: outside air is saturated, so venting only lets heat out
+	float outside_max = _settings->get_humidity_vent_outside_max();
+	if (outside.humidity >= outside_max) {
+		return "outside RH " + String(outside.humidity, 1) + "% >= " + String(outside_max, 1) + "%";
+	}
+
+	// Compare the water the air actually holds.  RH alone misleads: cold outside air at 90% RH warms up inside and
+	// dries the greenhouse, while warm outside air at 80% can be wetter than the inside air
+	float inside_ah = absolute_humidity_g_m3(current_temperature(), current_humidity());
+	float outside_ah = absolute_humidity_g_m3(outside.temperature, outside.humidity);
+	float min_drying = _settings->get_humidity_vent_min_drying_pct();
+	if (outside_ah > inside_ah * (1.0 - min_drying / 100.0)) {
+		return "outside air " + String(outside_ah, 1) + " g/m3 vs inside " + String(inside_ah, 1) +
+		       " g/m3, less than " + String(min_drying, 0) + "% drier";
+	}
+
+	return "";
 }
 
 void ClimateControl::_start_humidity_vent() {
