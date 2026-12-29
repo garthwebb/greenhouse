@@ -12,8 +12,9 @@ sensor-node ──ESP-NOW──▶ gateway-radio ──UART──▶ gateway-upl
 - **gateway-radio** only listens for ESP-NOW, on `ESPNOW_CHANNEL`. It never joins WiFi, so its channel never changes when UniFi switches channels or the uplink roams to another AP. It gives itself the fixed MAC `02:47:48:00:00:01`, so sensors don't need to be told its address.
 - **gateway-uplink** is an ordinary WiFi client. It publishes each reading, retained, to `greenhouse/sensors/<sensor MAC>/state`:
   ```json
-  {"id":"348518abcdef","temperature":74.12,"humidity":81.20,"battery_v":2.874,"battery_used_mah":412,"battery_pct":68.3,"rssi":-67,"seq":1234,"attempt":0,"missed":0,"ts":1760000000}
+  {"id":"348518abcdef","name":"North bench","temperature":74.12,"humidity":81.20,"battery_v":2.874,"battery_used_mah":412,"battery_pct":68.3,"rssi":-67,"seq":1234,"attempt":0,"missed":0,"ts":1760000000}
   ```
+  - `name` is the name given on the gateway's web page (see [Naming sensors](#naming-sensors)), or the MAC until one is set.
   - `temperature` is °F, matching the controller.
   - `attempt` is the number of failed sends before this one got through. `missed` is the number of readings the sensor gave up on entirely since its last delivered one.
   - `battery_v` is measured with the radio on (see [Battery monitoring](#battery-monitoring)). `battery_used_mah` and `battery_pct` come from the sensor's charge count.
@@ -165,6 +166,16 @@ The script stops with an error if a change makes something not fit, for example:
 
 **Overall:** 64 mm diameter, 108.5 mm tall. The cap's two M4 holes are for mounting to a bracket or arm.
 
+## Naming sensors
+
+gateway-uplink serves a page at **http://greenhouse-sensor-gateway.local/**. It lists every sensor heard since boot, with its latest reading, battery and signal, and a box to name it.
+- Names are saved in the uplink board's flash (NVS), so they survive reboots and reflashing.
+- A new name goes out with that sensor's next reading, within 5 minutes.
+- Names can be up to 32 printable ASCII characters. Clear a name to go back to the MAC.
+- The page has no password, so anyone on the LAN can rename sensors.
+
+In InfluxDB the name is the `sensor_name` tag. **Renaming a sensor starts a new series** under the new name. Its whole history stays under `sensor_id`, so query by `sensor_id` to see it across a rename.
+
 ## Channel
 
 `ESPNOW_CHANNEL` (default 11) is set in `code/include/remote_sensor_protocol.h`. Sensors and gateway-radio must be flashed with the same value. Pick a 2.4GHz channel the UniFi APs aren't using.
@@ -194,7 +205,7 @@ pio run -e gateway-uplink -t upload
 
 Readings land in the `greenhouse` database:
 - measurement: `weather`
-- tags: `device=greenhouse-remote`, `sensor_id=<MAC>`
+- tags: `device=greenhouse-remote`, `sensor_id=<MAC>`, `sensor_name=<name>`
 - fields: `temperature`, `humidity`, `battery_v`, `battery_used_mah`, `battery_pct`, `rssi`, `seq`, `attempt`, `missed`
 
 To watch the raw stream:
@@ -205,4 +216,4 @@ mosquitto_sub -h tiger-pi.local -t 'greenhouse/#' -v
 
 ## Controller
 
-The controller subscribes to `greenhouse/sensors/+/state` through `RemoteSensors` (`controller/code/lib/RemoteSensors`). It keeps the latest reading from each sensor in `SENSORS->remote->readings()`. The `remote` WebSerial command lists them with their age and battery state. Readings older than 15 minutes are marked stale.
+The controller subscribes to `greenhouse/sensors/+/state` through `RemoteSensors` (`controller/code/lib/RemoteSensors`). It keeps the latest reading from each sensor in `SENSORS->remote->readings()`. The `remote` WebSerial command lists them by name with their age and battery state. Readings older than 15 minutes are marked stale.
