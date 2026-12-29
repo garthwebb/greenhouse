@@ -70,6 +70,10 @@ class ClimateControl {
 	void _start_humidity_vent();
 	void _end_humidity_vent(const char *reason);
 
+	// Used to spot the window closing, whether by a temperature rule, the end of a humidity vent or an admin command
+	bool _window_was_open = false;
+	void _stop_fan_if_window_closed();
+
 	void _monitor_fan_control();
 	void _monitor_window_control();
 	void _monitor_mist_control();
