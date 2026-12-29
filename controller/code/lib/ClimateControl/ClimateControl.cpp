@@ -8,6 +8,8 @@
 #define REASON_LONG_FALL "Temp fall exceeds long threshold"
 #define REASON_UNDER_MIN_TEMP "Temp below min threshold"
 
+#define REASON_WINDOW_CLOSED "Window closed"
+
 #define REASON_HUMIDITY_LOW "Humidity below target threshold"
 #define REASON_HUMITIDY_OFF_PERIOD "Pausing after misting period"
 
@@ -113,6 +115,7 @@ void ClimateControl::monitor() {
 		_monitor_fan_control();
 		_monitor_window_control();
 	}
+	_stop_fan_if_window_closed();
 	_monitor_mist_control();
 
 	// Periodically check on the window.  It takes some time to move and we don't get any feedback
@@ -350,6 +353,22 @@ void ClimateControl::_monitor_fan_control() {
     } else if (_need_fan_off()) {
         _controls->fan->turn_off();
     }
+}
+
+void ClimateControl::_stop_fan_if_window_closed() {
+	bool window_open = _controls->window->is_open();
+	bool just_closed = _window_was_open && !window_open;
+	_window_was_open = window_open;
+
+	// Only act as the window closes, whatever closed it, so the fan can still be run by hand with the window shut.
+	// This skips the fan's minimum dwell, since the fan has nothing to vent through once the window is closed.
+	if (!just_closed || _controls->fan->is_off()) {
+		return;
+	}
+
+	LOGGER->log_info("Turning fan off (window closed)");
+	_influx && _influx->event_fan_off(REASON_WINDOW_CLOSED);
+	_controls->fan->turn_off();
 }
 
 void ClimateControl::_monitor_window_control() {
