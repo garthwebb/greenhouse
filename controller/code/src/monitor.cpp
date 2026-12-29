@@ -70,8 +70,8 @@ void print_remote_sensors() {
 
     for (const auto &pair : SENSORS->remote->readings()) {
         const RemoteReading &reading = pair.second;
-        WebSerial.printf("Remote [%s]: temp: %.2fF, humidity: %.2f%%, battery: %.3fV %.0f%%, rssi: %d, missed: %u, age: %lds%s%s\n",
-            pair.first.c_str(), reading.temperature, reading.humidity, reading.battery_v, reading.battery_pct,
+        WebSerial.printf("Remote %s [%s]: temp: %.2fF, humidity: %.2f%%, battery: %.3fV %.0f%%, rssi: %d, missed: %u, age: %lds%s%s\n",
+            reading.name.c_str(), pair.first.c_str(), reading.temperature, reading.humidity, reading.battery_v, reading.battery_pct,
             reading.rssi, reading.missed, SENSORS->remote->age_s(reading),
             reading.low_battery ? " (LOW BATTERY)" : "", SENSORS->remote->is_fresh(reading) ? "" : " (STALE)");
     }

@@ -65,11 +65,13 @@ void RemoteSensors::_on_message(char *topic, uint8_t *payload, unsigned int leng
 		return;
 	}
 
+	const char *name = doc["name"] | id;
 	if (_readings.find(id) == _readings.end()) {
-		LOGGER->log("Remote sensor first seen: " + String(id));
+		LOGGER->log("Remote sensor first seen: " + String(name) + " (" + String(id) + ")");
 	}
 
 	RemoteReading &reading = _readings[id];
+	reading.name = name;
 	reading.temperature = doc["temperature"] | NAN;
 	reading.humidity = doc["humidity"] | NAN;
 	reading.battery_v = doc["battery_v"] | NAN;
@@ -81,10 +83,10 @@ void RemoteSensors::_on_message(char *topic, uint8_t *payload, unsigned int leng
 	// Only log when a sensor crosses into or out of low battery, not on every reading
 	bool low_battery = reading.battery_pct < REMOTE_LOW_BATTERY_PCT || reading.battery_v < REMOTE_LOW_BATTERY_V;
 	if (low_battery && !reading.low_battery) {
-		LOGGER->log_warn("Remote sensor " + String(id) + " battery low: " + String(reading.battery_v, 3) + "V, " +
+		LOGGER->log_warn("Remote sensor " + reading.name + " battery low: " + String(reading.battery_v, 3) + "V, " +
 		                 String(reading.battery_pct, 1) + "% remaining");
 	} else if (!low_battery && reading.low_battery) {
-		LOGGER->log("Remote sensor " + String(id) + " battery no longer low; replaced?");
+		LOGGER->log("Remote sensor " + reading.name + " battery no longer low; replaced?");
 	}
 	reading.low_battery = low_battery;
 }

@@ -23,6 +23,7 @@
 #define MQTT_BUFFER_SIZE 512
 
 struct RemoteReading {
+    String name;                // set on the gateway's web page; the MAC until one is set
     float temperature = NAN;    // F
     float humidity = NAN;
     float battery_v = NAN;      // under load; NAN when the sensor doesn't report it
